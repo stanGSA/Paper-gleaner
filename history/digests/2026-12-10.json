@@ -1,0 +1,41 @@
+{
+  "day": "2026-12-10",
+  "generated_at": "2026-12-09T17:11:01.862240Z",
+  "overview": "今天有新公告，但没有论文达到当前筛选阈值，因此没有可发布的论文。",
+  "papers": [],
+  "others": [],
+  "stats": {
+    "fetched": 482,
+    "duplicates": 482,
+    "excluded": 0,
+    "candidates": 0,
+    "selected": 0,
+    "failed_batches": 0,
+    "degraded": false,
+    "llm_calls": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "duration_seconds": 5.7,
+    "feedback": {
+      "up": 1,
+      "down": 0,
+      "like": 0,
+      "dislike": 0,
+      "implicit": 1,
+      "positive": 2,
+      "negative": 0,
+      "muted": 0,
+      "synced": 0,
+      "sync_error": null
+    },
+    "zotero": null,
+    "deep_read": 0,
+    "deep_read_notes": [],
+    "fallback": null
+  },
+  "issue_number": 40,
+  "issue_url": "https://github.com/stanGSA/Paper-gleaner/issues/40",
+  "comment_ids": {},
+  "notifications": {},
+  "deep_reads": []
+}
