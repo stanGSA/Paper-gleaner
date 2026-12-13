@@ -26,4 +26,32 @@
 
 例如，首次发布时邮件发送成功、飞书发送失败，之后又启用了企业微信。当天按上表重试失败渠道时，系统只会补发飞书。邮件已经送达，企业微信在首次发布时未启用，这两个渠道都会跳过。
 
+## LLM API 常见错误与解决方案
+
+打开 **Actions → Daily digest** 中对应的运行记录，在 **Run daily pipeline** 步骤里找到报错。下表中的 Secrets 和 Variables 位于仓库的 **Settings → Secrets and variables → Actions**。
+
+| 错误信息 | 常见原因 | 排查方法 |
+| --- | --- | --- |
+| `401 Unauthorized` | API Key 无效、过期或与服务商不匹配 | 核对 Secrets 中的 `LLM_API_KEY` 和 `LLM_BASE_URL` 是否对应同一服务商，必要时更新密钥。 |
+| `429 Too Many Requests` | 请求频率超限或可用额度不足 | 查看错误详情和服务商控制台。触发限流时按提示等待后重试，额度不足时先检查账户余额和用量限制。 |
+| `503 Service Unavailable` | 服务暂时不可用 | 查看服务商状态，稍后重试。若只有某个模型持续报错，可切换到可用模型。 |
+| `model_not_found` | 模型名有误或当前账号无权访问 | 对照服务商的可用模型列表，检查 Variables 中的 `LLM_FAST_MODEL` 和 `LLM_DEEP_MODEL`。 |
+| 请求超时 | 网络异常或模型响应过慢 | 核对 `LLM_BASE_URL`，再用下方命令分别测试两档模型，确认超时是否集中在某一档。 |
+
+### 如何验证模型配置
+
+在本地配置好与 Actions 一致的密钥、接口地址和模型名后，在项目根目录执行以下命令。
+
+```bash
+uv run gleaner check --ping-llm
+```
+
+命令会分别向 `fast` 和 `deep` 模型发送简短请求，逐项显示结果。若只有 `deep` 失败，优先核对 `LLM_DEEP_MODEL` 和该模型的访问权限。若本地两档都通过，但 Actions 仍然报错，请核对仓库中的 Secrets 和 Variables。
+
+### 精排失败时的降级机制
+
+如果 **Summary** 显示「LLM 精排没有成功，以下按向量相似度排序」，说明本次有候选论文，但没有一篇获得有效的 LLM 评分。系统会按向量相似度排序，日报中缺少模型生成的相关理由。
+
+如果只有部分批次失败，其他批次仍有有效评分，系统会从已评分且达到 `min_score` 的论文中选取推荐。可在运行日志中搜索「精排失败」，查看对应批次的错误并对照上表排查。
+
 配置步骤见[项目 README](../README.md#在-github-actions-上使用)，首次运行的预检查和验收记录见[首次运行](first-run.md)。
