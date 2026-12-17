@@ -567,6 +567,51 @@ def test_retries_after_explanation_issue(
     assert store.read_model(digest_path(TODAY), Digest) == digest
 
 
+def test_repeated_fallback_failures_then_recovery(
+    config: Config, papers: list[Paper], tmp_path: Path
+) -> None:
+    store = DataStore(tmp_path)
+    publisher = FakePublisher()
+    email = FakeNotifier("email")
+
+    # RSS 始终为空。连续两次补抓失败，只创建一条说明 Issue，第二次更新原文。
+    for expected_refreshes in (0, 1):
+        failed, fake, source = run(
+            config,
+            store,
+            [],
+            recent_error=SourceError("503"),
+            publisher=publisher,
+            notifiers=[email],
+        )
+        assert source.recent_limits == [config.sources.arxiv.fallback_max_results]
+        assert failed.fallback == "failed"
+        assert failed.digest.issue_number == 7
+        assert len(publisher.published) == 1
+        assert len(publisher.refreshed) == expected_refreshes
+        assert fake.requests == []
+        assert email.sent == []
+        publisher.existing = IssueRef(number=7, url="https://x/7")
+
+    # API 恢复后在原 Issue 发布论文，并发送一次通知。
+    recovered, _, _ = run(config, store, [], recent=papers, publisher=publisher, notifiers=[email])
+    assert recovered.status == "published"
+    assert recovered.fallback == "papers"
+    assert [digest.issue_number for digest in publisher.refreshed] == [7, 7]
+    assert [p.id for p in recovered.digest.papers] == ["2610.00001", "2610.00002"]
+    assert recovered.digest.comment_ids == {"2610.00001": 800, "2610.00002": 801}
+    assert len(email.sent) == 1
+
+    # 当天再次运行，直接复用已发布的日报。
+    repeated, fake, source = run(config, store, [], publisher=publisher, notifiers=[email])
+    assert repeated.status == "already_published"
+    assert source.calls == 0 and source.recent_limits == []
+    assert fake.requests == []
+    assert len(publisher.published) == 1 and len(publisher.refreshed) == 2
+    assert len(email.sent) == 1
+    assert store.read_model(digest_path(TODAY), Digest) == recovered.digest
+
+
 def test_no_retry_after_nothing_relevant(
     config: Config, papers: list[Paper], tmp_path: Path
 ) -> None:
