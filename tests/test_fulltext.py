@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import httpx
 import pytest
 import respx
@@ -405,14 +407,34 @@ def test_abstract_fallback_keeps_code_links() -> None:
     assert fetcher().fetch(paper).links == ["https://github.com/example/longkv"]
 
 
-@respx.mock
-def test_fetch_waits_between_arxiv_requests(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    ("html_duration", "expected_sleeps"),
+    [(0.0, [3.0]), (1.75, [1.25]), (3.25, [])],
+)
+def test_fetch_waits_between_arxiv_requests(
+    monkeypatch: pytest.MonkeyPatch, html_duration: float, expected_sleeps: list[float]
+) -> None:
+    now = 0.0
     sleeps: list[float] = []
-    monkeypatch.setattr("gleaner.sources.arxiv.time.sleep", sleeps.append)
-    respx.get(HTML).mock(return_value=httpx.Response(404))
-    respx.get(PDF).mock(return_value=httpx.Response(404))
+    requests: list[tuple[str, float]] = []
 
-    FulltextFetcher(limiter=RateLimiter(3.0)).fetch(PAPER)
+    def sleep(delay: float) -> None:
+        nonlocal now
+        sleeps.append(delay)
+        now += delay
 
-    assert len(sleeps) == 1
-    assert 2.5 < sleeps[0] <= 3.0
+    def respond(request: httpx.Request) -> httpx.Response:
+        nonlocal now
+        requests.append((str(request.url), now))
+        if request.url == HTML:
+            now += html_duration
+        return httpx.Response(404)
+
+    # 只替换限流器使用的时钟，让 HTML 请求耗时和等待时间都可控。
+    clock = SimpleNamespace(monotonic=lambda: now, sleep=sleep)
+    monkeypatch.setattr("gleaner.sources.arxiv.time", clock)
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        FulltextFetcher(client=client, limiter=RateLimiter(3.0)).fetch(PAPER)
+
+    assert sleeps == expected_sleeps
+    assert requests == [(HTML, 0.0), (PDF, max(3.0, html_duration))]
