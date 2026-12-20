@@ -11,6 +11,17 @@
 
 > 项目处于早期开发阶段：每日日报（Phase 1）、Issue 指令交互（Phase 2）、反馈学习（Phase 3），以及邮件 / 飞书 / 企业微信推送、日报自动深读、Zotero 输入、`/ask`、MCP Server 和 Claude Code Skill（Phase 4）都已可用。总体架构与实施路线见 [docs/architecture.md](docs/architecture.md)。
 
+## 📚 文档导航
+
+| 文档 | 内容 |
+| --- | --- |
+| [快速开始](#在-github-actions-上使用) | 配置 GitHub Actions 并生成第一份论文日报 |
+| [日报排查指南](docs/daily-troubleshooting.md) | 排查论文抓取、模型调用和通知发送问题 |
+| [首次运行验收记录](docs/first-run.md) | 查看实测环境、运行耗时和验证结果 |
+| [公开 Demo](docs/demo/README.md) | 了解示例论文的来源，复现日报和深读报告 |
+| [系统架构](docs/architecture.md) | 了解核心模块、数据流和开发路线 |
+| [本地开发](#本地开发) | 安装依赖、运行命令和执行测试 |
+
 ## 在 GitHub Actions 上使用
 
 先看 [公开 Demo](https://github.com/stanGSA/Paper-gleaner-demo) 的[日报与深读示例](https://github.com/stanGSA/Paper-gleaner-demo/issues)。Demo 明确标注人工选取的历史论文，推荐理由和报告来自真实模型调用，不代表当天公告或推荐质量评测。
@@ -41,9 +52,10 @@
 | --- | --- |
 | 缺少 Key、兴趣文件不存在或为空 | 按引导 Issue 补齐；只有注释也视为空文件，然后重新运行 |
 | 配置校验失败 | 检查 YAML 缩进、字段名；本地运行 `gleaner check` 获取具体错误；不要把密钥写入 YAML |
-| `401`、`model_not_found`、`503` | 检查 Key、完整 API 地址及服务商当前可用模型名；本地用 `gleaner check --ping-llm` 验证两档模型 |
+| `401`、`model_not_found`、`503` | 对照 [LLM API 常见错误与解决方案](docs/daily-troubleshooting.md#llm-api-常见错误与解决方案)检查密钥、接口地址和模型名。本地运行 `gleaner check --ping-llm` 验证两档模型。 |
 | 无法创建 Issue、`403` | 检查 Issues 已启用、Actions 的组织策略及 `contents: write` / `issues: write` 权限；查看 Summary |
-| 没有日报，但 workflow 成功 | 查看是否无新公告、无论文达到 `min_score`，或当天已发布；dry_run 本来就不发布 |
+| workflow 成功，但没有收到论文推荐 | 先看 Summary，确认是否开启了 `dry_run`、当天已发布或没有论文达到 `min_score`。若提示没有新公告，查看 [arXiv 抓取与自动补抓](docs/daily-troubleshooting.md#arxiv-论文抓取异常与自动补抓机制)。 |
+| 已有日报 Issue，但缺少评论或通知 | 按[日报重新运行与通知补发](docs/daily-troubleshooting.md#日报重新运行与通知补发)选择重跑选项，检查 `quickstart` 是否跳过了通知。 |
 | 冷启动慢或深读耗时长 | 首次勾选 quickstart；查看 Actions 各步骤耗时，再单独运行 `/deep` |
 
 本地的 `config.yaml` 和 `profile/interests.md` 默认被 Git 忽略，便于保留个人设置。要让自己的 Fork 的 Actions 使用它们，请明确执行 `git add -f config.yaml profile/interests.md` 并提交，或通过 GitHub 网页创建。公开 Fork 中的配置、兴趣和 `gleaner-data` 都可被访问，请只填写愿意公开的内容。`.env` 始终只留在本地；Actions 通过 Secrets 获取密钥。
